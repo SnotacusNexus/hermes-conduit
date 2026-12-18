@@ -1,0 +1,60 @@
+name: iOS Simulator Build
+
+# Builds the iOS app for the simulator on a GitHub-hosted macOS runner (no local Mac
+# needed). Use Actions → "iOS Simulator Build" → Run workflow, or push to main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-simulator.yml"
+      - "project.yml"
+      - "Conduit/**"
+      - "Shared/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | head -5
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Conduit.xcodeproj \
+            -scheme Conduit \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -40
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Conduit-simulator-app
+          path: build/Build/Products/Debug-iphonesimulator/Conduit.app
+          if-no-files-found: warn
