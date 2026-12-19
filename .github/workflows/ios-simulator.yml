@@ -50,7 +50,8 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl list runtimes | head -10
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(rt,dv['name'],dv['udid']) for rt,dvs in d.items() for dv in dvs if dv.get('isAvailable') and dv.get('name','').startswith('iPhone')]; c.sort(reverse=True); print(c[0][2] if c else '')")
+          xcrun simctl list devices available | head -40
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(rt,dv['name'],dv['udid']) for rt,dvs in d.items() for dv in dvs if dv.get('isAvailable') and dv.get('name','').startswith('iPhone') and 'Duo' not in dv['name']]; c.sort(reverse=True); print(c[0][2] if c else '')")
           echo "UDID=$UDID"
           [ -n "$UDID" ] || { echo "no iPhone simulator available"; exit 1; }
           xcrun simctl boot "$UDID" || true
@@ -61,9 +62,9 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           xcrun simctl launch "$UDID" "$BID" || true
           sleep 8
-          xcrun simctl io "$UDID" screenshot shot-1.png || true
+          xcrun simctl io "$UDID" screenshot shot-1.png 2>/dev/null || xcrun simctl io "$UDID" screenshot --display=3 shot-1.png || true
           sleep 6
-          xcrun simctl io "$UDID" screenshot shot-2.png || true
+          xcrun simctl io "$UDID" screenshot shot-2.png 2>/dev/null || xcrun simctl io "$UDID" screenshot --display=3 shot-2.png || true
           ls -l shot-*.png || true
 
       - name: Upload screenshots
