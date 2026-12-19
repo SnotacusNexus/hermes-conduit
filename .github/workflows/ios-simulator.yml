@@ -45,6 +45,46 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | tail -40
 
+      - name: Boot simulator, install and launch
+        id: sim
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes | head -10
+          UDID=$(xcrun simctl list devices available -j | python3 - <<'PY'
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          cands = []
+          for rt, devs in d.items():
+              for dev in devs:
+                  if dev.get("isAvailable") and dev.get("name", "").startswith("iPhone"):
+                      cands.append((rt, dev["name"], dev["udid"]))
+          cands.sort(reverse=True)
+          print(cands[0][2] if cands else "")
+          PY
+          )
+          echo "UDID=$UDID"
+          [ -n "$UDID" ] || { echo "no iPhone simulator available"; exit 1; }
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP=build/Build/Products/Debug-iphonesimulator/Conduit.app
+          BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          echo "bundle=$BID"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$BID" || true
+          sleep 8
+          xcrun simctl io "$UDID" screenshot shot-1.png || true
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shot-2.png || true
+          ls -l shot-*.png || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-screenshots
+          path: shot-*.png
+          if-no-files-found: warn
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
