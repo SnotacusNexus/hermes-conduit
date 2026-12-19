@@ -50,18 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl list runtimes | head -10
-          UDID=$(xcrun simctl list devices available -j | python3 - <<'PY'
-          import json, sys
-          d = json.load(sys.stdin)["devices"]
-          cands = []
-          for rt, devs in d.items():
-              for dev in devs:
-                  if dev.get("isAvailable") and dev.get("name", "").startswith("iPhone"):
-                      cands.append((rt, dev["name"], dev["udid"]))
-          cands.sort(reverse=True)
-          print(cands[0][2] if cands else "")
-          PY
-          )
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(rt,dv['name'],dv['udid']) for rt,dvs in d.items() for dv in dvs if dv.get('isAvailable') and dv.get('name','').startswith('iPhone')]; c.sort(reverse=True); print(c[0][2] if c else '')")
           echo "UDID=$UDID"
           [ -n "$UDID" ] || { echo "no iPhone simulator available"; exit 1; }
           xcrun simctl boot "$UDID" || true
